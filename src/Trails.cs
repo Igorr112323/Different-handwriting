@@ -40,35 +40,49 @@ namespace Pocherk
         }
     }
 
-    // Writer-specific aspect, additional slant, letter gap, word gap,
-    // movement amplitude and likelihood of joining suitable entry/exit strokes.
     internal sealed class Rhythm
     {
-        internal readonly double Aspect, Lean, Gap, Space, Motion, Join;
-        Rhythm(double aspect, double lean, double gap, double space, double motion, double join=0)
+        internal readonly double Aspect, Lean, Gap, Space, Motion, Size, Long, Turn;
+        internal readonly string Families;
+        internal readonly bool Lifts, ShortT;
+        internal readonly Cursive[] Closed, Low, DoubleE;
+        internal readonly int Bars;
+        internal readonly Dictionary<char,Cursive[]> Palette;
+
+        Rhythm(string families, double size, double aspect, double lean,
+               double gap, double space, double motion, double tall, double turn, int bars, bool lifts=false, bool shortT=false)
         {
-            Aspect=aspect; Lean=lean; Gap=gap; Space=space; Motion=motion; Join=join;
+            Families=families; Size=size; Aspect=aspect; Lean=lean; Gap=gap;
+            Space=space; Motion=motion; Long=tall; Turn=turn; Lifts=lifts; Bars=bars;
+            ShortT=shortT;
+            Palette=Cursive.Palette(this);
+            Closed=Cursive.Set['о'].FindAll(f=>f.Family==(families[0]=='1' ? 5 : 4)).ToArray();
+            Low=Cursive.Set['о'].FindAll(f=>f.Family==6).ToArray();
+            DoubleE=Cursive.Set['е'].FindAll(f=>f.Family==4).ToArray();
         }
+
         internal static Rhythm For(string id)
         {
+            // Movement groups, x-height, width, slope, letter/word gaps,
+            // drift, ascenders, curvature, bars over т / under ш, pen lifts.
             switch (id)
             {
-                case "pen":         return new Rhythm(.96,.015,3.2,10.2,.92,1);
-                case "caveat":      return new Rhythm(1.03,.035,3.4,10.6,1.06,.19);
-                case "marckscript": return new Rhythm(1.06,.03,2.3,11,.87,.94);
-                case "neucha":      return new Rhythm(.9,-.10,4.05,9.6,1.18);
-                case "badscript":   return new Rhythm(1.04,.015,3.3,10.4,.87,.41);
-                case "playpensans": return new Rhythm(.94,.095,4.15,11.8,.92);
-                case "comforter":   return new Rhythm(1.11,.075,3.6,11.4,.76,.28);
-                case "yomogi":      return new Rhythm(.91,.215,3.7,10.8,1.18,.16);
-                case "shantellsans":return new Rhythm(1.01,.13,3.9,10.3,1.04);
-                case "greatvibes":  return new Rhythm(1.1,.0,2.25,10.8,.65,.98);
-                case "pangolin":    return new Rhythm(1.09,-.075,4.15,10.9,1.09);
-                case "amaticsc":    return new Rhythm(1.24,.05,4.4,10.6,.9);
-                case "pacifico":    return new Rhythm(1.07,.055,2.35,11,.78,1);
-                case "kleeone":     return new Rhythm(.88,.012,4.45,12,.75);
-                case "comicrelief": return new Rhythm(.97,.145,3.8,10.4,1.19);
-                case "hachimarupop":return new Rhythm(1.02,-.035,4.3,12,.88);
+                case "pen":          return new Rhythm("000000",1.40,.98,.33,3.7,10,.85,1,1.3,3);
+                case "caveat":       return new Rhythm("220212",1.29,1.04,.39,3.35,10,1.1,.91,.6,0,true);
+                case "marckscript":  return new Rhythm("333003",1.26,1.13,.47,3.8,11,.84,.93,1.4,2);
+                case "neucha":       return new Rhythm("121111",1.48,.84,-.025,3.45,10,.96,.85,.8,0,true,true);
+                case "badscript":    return new Rhythm("002202",1.46,.88,.22,3.95,11,.84,1.13,.95,1);
+                case "playpensans":  return new Rhythm("113110",1.42,1.04,.08,4.2,11,.88,.91,1.2,0);
+                case "comforter":    return new Rhythm("232301",1.24,1.09,.26,3.4,10,1.09,1.21,.65,1);
+                case "yomogi":       return new Rhythm("011301",1.32,.96,.31,4.15,12,.84,.85,1.2,0,true,true);
+                case "shantellsans": return new Rhythm("300110",1.35,1.12,.17,4.2,12,1.07,.87,1.35,2);
+                case "greatvibes":   return new Rhythm("023202",1.34,.91,.49,3.8,10,.78,1.10,1.0,0);
+                case "pangolin":     return new Rhythm("131111",1.38,1.04,-.12,4.05,11,.98,.9,1.2,1,true);
+                case "amaticsc":     return new Rhythm("222022",1.55,.76,.20,3.45,9.5,.72,1.12,.6,3);
+                case "pacifico":     return new Rhythm("330313",1.33,1.04,.25,3.9,11,.94,.84,1.4,0);
+                case "kleeone":      return new Rhythm("102011",1.28,.92,.03,4.35,11,.82,1.04,.8,2);
+                case "comicrelief":  return new Rhythm("203103",1.38,1.01,.39,3.5,11,1,.96,.7,1,true);
+                case "hachimarupop": return new Rhythm("313311",1.45,1.09,.13,4.35,12,.87,.89,1.35,0,true,true);
                 default: throw new ArgumentException(id);
             }
         }

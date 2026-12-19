@@ -13,8 +13,8 @@ partial class Tests
             var visual = new DrawingVisual();
             using (var dc=visual.RenderOpen())
             {
-                dc.DrawRectangle(Brushes.White,null,new Rect(0,0,2400,1160));
-                dc.PushTransform(new ScaleTransform(1.75,1.75));
+                dc.DrawRectangle(Brushes.White,null,new Rect(0,0,1540,720));
+                dc.PushTransform(new ScaleTransform(1.08,1.08));
                 for (int k=0;k<4;k++)
                 {
                     var h = Hand.All[group*4+k];
@@ -30,7 +30,7 @@ partial class Tests
                 }
                 dc.Pop();
             }
-            Save(visual,2400,1160,"build/group"+group+".png");
+            Save(visual,1540,720,"build/group"+group+".png");
         }
     }
 }

@@ -37,22 +37,22 @@ namespace Pocherk
         internal static void Load()
         {
             if (All.Count > 0) return;
-            new Hand("pen", "Прописи", 29, true);
-            new Hand("caveat", "Caveat", 36);
-            new Hand("marckscript", "Marck Script", 34, true);
-            new Hand("neucha", "Neucha", 27);
-            new Hand("badscript", "Bad Script", 28);
-            new Hand("playpensans", "Playpen Sans", 26);
-            new Hand("comforter", "Comforter", 36, true);
-            new Hand("yomogi", "Yomogi", 26, false, true);
-            new Hand("shantellsans", "Shantell Sans", 28);
-            new Hand("greatvibes", "Great Vibes", 34, true);
-            new Hand("pangolin", "Pangolin", 27);
-            new Hand("amaticsc", "Amatic SC", 30);
-            new Hand("pacifico", "Pacifico", 29, true);
-            new Hand("kleeone", "Klee One", 28, false, true);
-            new Hand("comicrelief", "Comic Relief", 26);
-            new Hand("hachimarupop", "Hachi Maru Pop", 24, false, true);
+            new Hand("pen", "Связный", 29, true);
+            new Hand("caveat", "Беглый", 36);
+            new Hand("marckscript", "Размашистый", 34, true);
+            new Hand("neucha", "Прямой", 27);
+            new Hand("badscript", "Дневник", 28);
+            new Hand("playpensans", "Округлый", 26);
+            new Hand("comforter", "Набросок", 36, true);
+            new Hand("yomogi", "Заметки", 26, false, true);
+            new Hand("shantellsans", "Свободный", 28);
+            new Hand("greatvibes", "Наклонный", 34, true);
+            new Hand("pangolin", "Левый наклон", 27);
+            new Hand("amaticsc", "Узкий", 30);
+            new Hand("pacifico", "Плавный", 29, true);
+            new Hand("kleeone", "Мелкий", 28, false, true);
+            new Hand("comicrelief", "Быстрый", 26);
+            new Hand("hachimarupop", "Широкий", 24, false, true);
 
             Pocherk.Trails.Load();
             using (var stream = Application.GetResourceStream(Resource("variants.dat")).Stream)

@@ -11,10 +11,10 @@ using Pocherk;
 
 partial class Tests
 {
-    const string Phrase = "Ёжик, ещё кофе? Анна шла по аллее. Мама, осень, 2026!";
-    const string Normalized = "Ежик, еще кофе? Анна шла по аллее. Мама, осень, 2026!";
-    const string Second = "Всё тихо. Тёплый ветер шевелит листья. Время — 12:30.";
-    const int ProofWidth = 990;
+    const string Phrase = "В субботу Анна и Ольга вышли на площадь.";
+    const string Second = "Ёжик шуршал у подъезда. Было ещё тепло.\nМы прочли объявление о сотрудничестве.\nПодъём в 7:30, троллейбус, съёмка у реки.";
+    const string Normalized = "В субботу Анна и Ольга вышли на площадь.\nЕжик шуршал у подъезда. Было еще тепло.\nМы прочли объявление о сотрудничестве.\nПодъем в 7:30, троллейбус, съемка у реки.";
+    const int ProofWidth = 1050;
 
     static byte[] Png(Manuscript page, double width)
     {
@@ -40,7 +40,7 @@ partial class Tests
             VerticalScrollBarVisibility=ScrollBarVisibility.Disabled };
         var paper = new Paper(viewport);
         viewport.Content = paper;
-        var size = new Size(ProofWidth,190);
+        var size = new Size(ProofWidth,280);
         Action<Manuscript> draw = p => {
             paper.ShowPage(p);
             viewport.Measure(size);
@@ -48,10 +48,10 @@ partial class Tests
             viewport.UpdateLayout();
         };
         draw(page);
-        var ink = Raster(paper,ProofWidth,190);
+        var ink = Raster(paper,ProofWidth,280);
         Assert(ink.Where((x,i)=>i%4==3 && x>240).Count()>1000, "Blank screen "+h.Id);
         draw(expected);
-        Assert(ink.SequenceEqual(Raster(paper,ProofWidth,190)), "Screen normalization "+h.Id);
+        Assert(ink.SequenceEqual(Raster(paper,ProofWidth,280)), "Screen normalization "+h.Id);
     }
 
     static void Proofs()
@@ -61,30 +61,31 @@ partial class Tests
         int n=0;
         using (var dc=sheet.RenderOpen())
         {
-            dc.DrawRectangle(Brushes.White,null,new Rect(0,0,1120,16*65+24));
+            dc.DrawRectangle(Brushes.White,null,new Rect(0,0,1180,16*114+24));
             foreach (var h in Hand.All)
             {
                 int seed = 251+n*17;
                 var page = new Manuscript(h,Phrase+"\n"+Second,seed,CancellationToken.None);
-                var expected = new Manuscript(h,Normalized+"\n"+Second.Replace('ё','е'),seed,CancellationToken.None);
-                var decomposed = new Manuscript(h,Phrase.Replace("Ё","Е\u0308").Replace("ё","е\u0308")+"\n"+Second,seed,CancellationToken.None);
+                var expected = new Manuscript(h,Normalized,seed,CancellationToken.None);
+                var decomposed = new Manuscript(h,(Phrase+"\n"+Second).Replace("Ё","Е\u0308").Replace("ё","е\u0308"),seed,CancellationToken.None);
                 Assert(page.Marks.All(m=>m.Shape==null || m.Shape.Monoline),"Missing trail "+h.Id);
-                Assert(page.Wrap(ProofWidth-58).Count==3, "Sample clipped "+h.Id);
+                Assert(page.Wrap(ProofWidth-58).Count==5, "Sample clipped "+h.Id);
                 CheckPage(h,page,expected);
                 byte[] bytes = Png(page,ProofWidth);
                 Assert(bytes.SequenceEqual(Png(expected,ProofWidth)) && bytes.SequenceEqual(Png(decomposed,ProofWidth)),
                     "PNG normalization "+h.Id);
                 string number=(n+1).ToString("00");
                 File.WriteAllBytes("build/proofs/"+number+"-"+h.Id+".png",bytes);
-                double y=53+n*65;
+                double y=49+n*114;
                 var label=new FormattedText(number+"   "+h.Name,CultureInfo.InvariantCulture,
                     FlowDirection.LeftToRight,new Typeface("Segoe UI"),15,Brushes.SlateGray,1.0);
                 dc.DrawText(label,new Point(18,y-18));
-                Ink.Row(dc,page,0,Phrase.Length,186,y,null);
+                Ink.Row(dc,page,0,Phrase.Length,177,y,null);
+                Ink.Row(dc,page,Phrase.Length+1,Phrase.Length+1+Second.IndexOf('\n'),177,y+48,null);
                 n++;
             }
         }
-        Save(sheet,1120,16*65+24,"build/samples.png");
+        Save(sheet,1180,16*114+24,"build/samples.png");
 
         var longText = string.Concat(Enumerable.Repeat(Phrase+"  "+Second+"\r\n\r\n",1000));
         var longPage = new Manuscript(Hand.All[12],longText,86,CancellationToken.None);

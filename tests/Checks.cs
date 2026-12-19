@@ -28,10 +28,11 @@ partial class Tests
             Hand.Load();
             Inspect();
             Assert(Hand.All.Count == 16, "Samples");
+            Joints();
             Proofs();
             foreach (var h in Hand.All)
             {
-                Console.WriteLine(h.Id + " " + h.Alternatives.Count);
+
                 string abc = "ЁёABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
                 for (int k=0x410; k<=0x44f; k++) abc += (char)k;
                 foreach (char c in abc)

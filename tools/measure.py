@@ -27,4 +27,4 @@ print("Style / fully opaque pen pixels / median export (DIP) / median sheet (DIP
 sheet=np.asarray(Image.open(root/'samples.png').convert('RGB'))
 for i,p in enumerate(sorted((root/'proofs').glob('*.png'))):
     img=np.asarray(Image.open(p).convert('RGB'))
-    print(p.stem, np.sum(np.all(img==[32,61,129],axis=2)),round(measure(img,2),3),round(measure(sheet[i*65+12:i*65+77,166:],1),3))
+    print(p.stem, np.sum(np.all(img==[32,61,129],axis=2)),round(measure(img,2),3),round(measure(sheet[i*114+10:i*114+124,165:],1),3))

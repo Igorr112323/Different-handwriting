@@ -1,106 +1,66 @@
-using System;
-using System.Collections.Generic;
-using System.Windows;
-using System.Windows.Media;
-
 namespace Pocherk
 {
-    // Alternate gestures, not transformations of the base outline. The paths
-    // use a ten-unit writing box and are fitted to the writer's body height.
-    internal static class Forms
+    internal sealed partial class Cursive
     {
-        static readonly Dictionary<string,Shape> shapes = new Dictionary<string,Shape>();
-        static void Add(string chars, string group, string path)
+        static void Stems()
         {
-            var s = new Shape(Geometry.Parse(path),10,0,true);
-            foreach (var c in chars) shapes.Add(group+c,s);
-        }
-
-        static Forms()
-        {
-            Add("оo","round","M6,-10 C.5,-11 -2,-2 3,-.4 C10,2 13,-9 6,-10 Q5,-10 4,-9");
-            Add("аa","round","M8,-8 C6,-13 -2,-8 1,-2 C3,2 8,-1 8,-8 Q8,-12 8,-6 Q8,0 10,0");
-            Add("еe","round","M1,-4 Q12,-4 9,-8 C5,-14 -3,-5 2,-1 Q5,1 10,-2");
-            Add("н","round","M.5,-10 Q0,-5 1,0 M1,-4 Q6,-6 9,-5 M9,-10 Q8,-1 10,0");
-            Add("л","round","M0,0 Q2,0 4,-8 Q5,-12 6,-8 Q8,-1 10,0");
-            Add("и","round","M1,-10 C-2,6 5,.4 9,-10 Q8,-2 10,0");
-            Add("м","round","M0,0 Q0,-15 2,-9 L5,-3 Q10,-16 9,-7 L10,-.2");
-            Add("п","round","M1,0 L1,-10 L1,-6 C3,-11 8,-11 9,-8 Q10,-5 9,0");
-            Add("сc","round","M9,-8 C8,-12 0,-10 .2,-4 Q1,3 10,-2");
-            Add("т","round","M0,-9 Q5,-10 10,-9 M5,-9 Q4,-3 6,0");
-            Add("к","round","M1,-10 L1,0 M9,-10 Q3,-4 1,-4 Q5,-5 10,0");
-            Add("рp","round","M1,5 Q2,-5 0,-10 M1,-6 C4,-13 12,-10 9,-3 Q6,1 2,-1");
-            Add("оo","plain","M5,-10 Q0,-10 0,-5 C0,1 9,2 10,-4 Q10,-10 4,-10");
-            Add("аa","plain","M1,-8 C4,-11 9,-10 9,-6 L9,0 M9,-5 C-4,-8 -2,4 9,-1");
-            Add("еe","plain","M0,-5 L9,-5 Q9,-11 3,-10 C-2,-9 -2,4 10,-1");
-            Add("л","plain","M0,0 Q3,-1 2,-10 Q6,-9 9,-10 L10,0");
-            Add("н","plain","M0,0 Q1,-3 0,-10 M.5,-5 L9,-4 M9,-10 L10,0");
-            Add("п","plain","M0,0 L1,-9 Q5,-11 9,-10 Q9,-4 10,0");
-            Add("и","plain","M0,-10 L.5,0 Q7,-6 9,-10 L10,0");
-            Add("сc","plain","M10,-9 Q1,-12 0,-6 C-1,-1 4,2 10,-1");
-            Add("м","plain","M0,0 L1,-10 L5,-4 L10,-10 L10,0");
-            Add("т","plain","M0,-10 L10,-10 M5,-10 L5,0 M4,0 L7,0");
-            Add("рp","plain","M0,5 L0,-9 Q11,-12 10,-5 Q9,-1 0,-2");
-            Add("оo","script","M6,-10 C0,-12 -2,0 4,0 C9,0 10,-10 6,-10 Q6,-5 10,-5");
-            Add("аa","script","M8,-9 C2,-13 -3,0 2,0 Q6,0 8,-10 Q6,3 10,-2");
-            Add("еe","script","M0,-3 C9,-6 8,-12 4,-10 C-1,-7 .5,5 10,-3");
-            Add("н","script","M0,-9 L.4,-.2 M.3,-5 Q4,-4 8,-6 M8,-10 Q6,3 10,-2");
-            Add("сc","script","M8,-7 C8,-13 1,-9 1,-4 Q1,3 10,-2");
-            Add("л","script","M0,-1 Q2,1 5,-10 Q6,4 10,-2");
-            Add("и","script","M1,-10 C-1,6 5,0 8,-10 Q7,3 10,-2");
-            Add("м","script","M0,0 L2,-10 L4,-1 L8,-10 Q8,2 10,-1");
-            Add("п","script","M1,-10 L1,0 C3,-11 9,-13 8,-6 Q7,3 10,-2");
-            Add("т","script","M1,-10 L1,0 C2,-12 6,-13 5,0 Q9,-18 9,-4 Q9,0 10,-1");
-            Add("аa","caps","M0,0 Q3,-9 5,-10 Q7,-8 10,0 M2,-4 L8,-4");
-            Add("АA","loop","M0,-1 C4,-1 6,-12 8,-10 Q7,2 10,-.5 M2,-4 Q5,-5 9,-4");
-            Add("еe","caps","M10,-10 L1,-9 L0,0 L10,-.5 M1,-5 L8,-5");
-            Add("и","caps","M0,-10 L.5,0 Q7,-5 9,-10 L10,0");
-            Add("л","caps","M0,0 Q3,-5 4,-10 L6,-10 Q7,-4 10,0");
-        }
-
-        // Each family gets its own mix of printed, looped and angular forms.
-        internal static Shape Alternative(Hand hand, char c, Shape basis)
-        {
-            string kind;
-            bool cap = hand.Id=="pacifico" && (c=='А' || c=='A');
-            double lean=0;
-            switch (hand.Id)
-            {
-                case "neucha": kind="plain"; break;
-                case "yomogi": kind="аеилнмптс".IndexOf(c)>=0 ? "script" : "round"; break;
-                case "pangolin": kind="алиоеп".IndexOf(c)>=0 ? "round" : "plain"; break;
-                case "kleeone": kind="plain"; break;
-                case "comicrelief": kind="round"; break;
-                case "hachimarupop": kind="онел".IndexOf(c)>=0 ? "plain" : "round"; break;
-                case "amaticsc": kind="аaеeил".IndexOf(c)>=0 ? "caps" : "plain"; break;
-                case "badscript": kind="script"; lean=.22; break;
-                case "marckscript": kind="script"; lean=.43; break;
-                case "comforter": kind="script"; lean=.26; break;
-                case "greatvibes": kind="script"; lean=.53; break;
-                case "pacifico": kind=cap ? "loop" : "script"; lean=.18; break;
-                default: return null; // Use native pools for Playpen, Shantell and Caveat.
-            }
-            Shape master;
-            if (!shapes.TryGetValue(kind+c,out master)) return null;
-            var box = basis.Bounds;
-            var measure = master.Bounds;
-            double height=box.Height;
-            if (height<6 || height>32) return null;
-            double width=Math.Max(height*.47,box.Width-lean*height*.54);
-            double dy=height/measure.Height, dx=width/measure.Width;
-            double left=box.Left+(box.Width-width-lean*height)*.5;
-            var strokes = new Point[master.Paths.Count][];
-            for (int p=0;p<strokes.Length;p++)
-            {
-                var points = master.Paths[p];
-                strokes[p] = new Point[points.Length];
-                for (int i=0;i<points.Length;i++)
-                {
-                    double y = (points[i].Y-measure.Top)*dy;
-                    strokes[p][i]=new Point(left+(points[i].X-measure.Left)*dx+(height-y)*lean,box.Top+y);
-                }
-            }
-            return new Shape(strokes,1,basis.Width,0);
+            Add("б",0,"oo",Ring+"M0,-5 C1,-15 6,-12 8,-17 M7,-6 L7,-5");
+            Add("б",1,"oo","M0,-5 C0,-16 4,-13 8,-15 M0,-5 C0,2 8,1 8,-5 C8,-12 1,-10 0,-5 M8,-6 L8,-5");
+            Add("б",2,"so","M0,-3 C3,-12 8,-10 7,-4 C5,2 -1,1 0,-5 Q1,-12 5,-14 Q8,-15 7,-17 M7,-6 L7,-4");
+            Add("б",3,"os",Pear+"M.5,-5 Q1,-14 5,-14 Q9,-15 9,-17 M7,-6 Q7,-3 9,-4");
+            Add("б",0,"so","M0,-4 Q1,-10 5,-9 C10,-7 6,1 2,0 C-1,-1 0,-9 3,-12 Q8,-15 7,-17 M7,-4 L7,-3");
+            Add("б",1,"so","M0,-4 C1,-11 9,-11 8,-4 C7,2 0,1 0,-4 Q0,-13 4,-14 Q7,-14 8,-16 M8,-5 L8,-3");
+            Add("б",2,"so","M0,-4 C4,-13 10,-9 6,-3 Q3,2 1,-1 C-2,-6 2,-12 6,-14 L8,-16 M7,-5 L7,-3");
+            Add("б",3,"so","M0,-3 Q2,-10 6,-9 C11,-8 6,2 1,0 C-2,-1 1,-11 4,-12 Q8,-14 9,-16 M8,-6 L8,-4");
+            Add("в",0,"so","M0,-5 C10,-18 2,-22 1,-9 C0,0 3,2 7,-2 C10,-6 7,-11 1,-6 M8,-5 L8,-4");
+            Add("в",1,"oo","M0,-5 C0,2 8,1 7,-4 Q7,-6 2,-6 C11,-9 5,-16 1,-10 Q0,-8 0,-5 M7,-4 L7,-3");
+            Add("в",2,"so","M0,-4 C8,-12 5,-21 2,-14 Q0,-10 1,-1 Q7,1 8,-5 Q8,-10 2,-6 M8,-6 L8,-5");
+            Add("в",3,"so","M0,-6 C9,-14 5,-20 1,-12 C-2,-5 2,4 7,-2 Q12,-10 1,-6 M8,-7 Q9,-6 8,-4");
+            Add("в",1,"so","M0,-5 C8,-12 4,-17 1,-12 C-1,-7 0,2 5,0 C10,-2 9,-9 1,-6 M8,-6 L8,-4");
+            Add("г",0,"ss","M0,-7 C5,-13 8,-10 4,-6 C-2,-1 2,2 8,-1");
+            Add("г",1,"ss","M0,-8 Q7,-13 6,-8 Q1,-3 2,-1 Q3,1 8,-1");
+            Add("г",2,"ss","M0,-8 Q5,-12 6,-9 Q6,-8 1,-3 Q-1,1 7,-1");
+            Add("дg",0,"os",Ring+"M7,-10 L7,-1 "+Loop);
+            Add("дg",1,"os","M0,-6 C2,-13 9,-10 7,-5 C5,1 -1,1 0,-6 M8,-10 L8,2 Q8,8 3,7 Q-1,6 1,4 Q4,1 9,-1");
+            Add("дg",2,"ss",A+"L7,0 Q7,12 1,7 Q0,5 8,-1");
+            Add("g",3,"os",Pear+"M7,-9 L7,0 "+Loop);
+            Add("д",3,"oo","M0,-5 C1,-11 9,-10 8,-5 Q7,1 2,0 Q-1,-1 0,-5 M8,-5 Q9,-16 1,-15 M8,-6 L8,-5");
+            Add("ж",0,"ss","M0,-8 Q5,-14 5,-5 Q5,1 0,0 M8,-10 L7,0 M8,-5 C14,-5 11,-10 15,-10 M8,-5 Q12,-6 13,-2 Q13,0 16,0|M4,-5 L8,-5");
+            Add("ж",1,"hs","M0,-10 Q5,-5 8,-5 M0,0 Q5,-5 8,-5 M8,-10 L8,0 M15,-10 Q12,-5 8,-5 Q11,-6 14,-1 Q15,0 16,0");
+            Add("з",0,"ss","M0,-7 C4,-14 11,-9 2,-5 C11,-6 6,10 1,7 Q-2,5 8,-1");
+            Add("з",1,"ss","M0,-8 C4,-12 11,-9 3,-5 Q11,-3 5,0 Q2,1 0,-1 M7,-3 Q7,-1 8,-1");
+            Add("к",0,"hs",Stem+"M0,-4 C6,-5 4,-10 8,-10 M1,-5 C8,-6 5,1 10,0");
+            Add("к",1,"hs","M0,-10 L0,0 M8,-10 L1,-5 Q4,-5 7,-1 Q8,0 10,0");
+            Add("к",2,"hs",Stem+"M8,-10 L1,-4 L7,-1 Q8,0 9,0");
+            Add("к",3,"hs","M1,-10 Q0,-6 0,0 M0,-5 C11,-6 10,-13 6,-9 Q4,-7 3,-5 Q8,1 11,-1");
+            Add("р",0,"hs","M1,-10 L0,7 M1,-5 C3,-12 9,-11 8,-5 Q7,1 10,-.5");
+            Add("рp",1,"ho","M0,-10 Q1,-5 1,6 M.6,-7 C3,-13 9,-10 8,-5 Q7,1 1,-1 M8,-6 L8,-4");
+            Add("р",2,"hs","M1,-10 L0,7 M1,-5 Q9,-16 8,-4 Q7,1 10,-1");
+            Add("рp",3,"hs","M1,-10 Q1,-1 0,7 M1,-6 C6,-15 13,-8 8,-2 Q6,0 2,-1 M8,-2 Q9,-1 11,-2");
+            Add("уy",0,"hs",Cup+"L7,-1 "+Loop);
+            Add("уy",1,"hs","M0,-10 C-1,3 6,2 8,-10 L8,1 C8,8 2,9 1,6 Q0,4 9,-1");
+            Add("уy",2,"hx","M0,-10 Q0,1 6,-2 M8,-10 Q6,6 0,7");
+            Add("уy",3,"hs","M1,-10 C-2,3 5,2 8,-10 C9,10 -4,11 1,5 Q4,2 10,-1");
+            Add("ф",0,"oo",Ring+"M7,-16 L7,7 M7,-5 C8,-12 16,-12 14,-4 Q13,2 8,-1 L7,-5 M14,-6 L14,-4");
+            Add("ф",1,"oo","M0,-5 C0,-12 15,-12 15,-5 C15,2 0,2 0,-5 M7,-15 L7,7 M15,-6 L15,-5");
+            Add("хx",0,"ss","M0,-8 Q4,-14 5,-5 Q6,1 10,0|M9,-10 Q5,-4 0,0");
+            Add("хx",1,"hs","M0,-10 Q5,-3 9,0|M9,-10 L0,0");
+            Add("ч",0,"hs","M0,-10 Q-1,-1 7,-7 L7,-10 "+Finish);
+            Add("ч",1,"hs","M0,-10 Q0,-3 7,-6 M7,-10 Q7,1 9,0");
+            Add("ъ",0,"so","M0,-8 Q1,-10 4,-10 L4,-2 C4,2 12,-1 10,-5 Q8,-7 4,-5 M10,-5 L10,-3");
+            Add("ъ",1,"ho","M0,-10 L4,-10 L4,-1 Q12,1 11,-4 Q10,-7 4,-6 M11,-5 L11,-3");
+            Add("ы",0,"hs","M.5,-10 L0,-2 C0,2 9,-1 6,-5 Q4,-7 0,-5 M6.5,-3 Q9,-4 10,-10 Q9,2 12,-1");
+            Add("ы",1,"hs","M0,-10 L0,-1 Q8,1 7,-4 Q6,-7 0,-6 M7,-3 Q10,-4 10,-10 Q10,1 12,0");
+            Add("ы",2,"hs","M1,-10 L0,0 Q7,0 7,-4 Q5,-7 0,-5 M7,-4 Q9,-5 10,-10 L10,-1 Q10,0 12,-1");
+            Add("ь",0,"ho","M1,-10 L0,-2 C0,2 9,-1 6,-5 Q4,-7 .5,-5 M6,-5 Q7,-4 6.5,-3");
+            Add("ь",1,"ho","M0,-10 L0,-1 Q8,1 7,-4 Q6,-7 0,-6 M7,-4 L7,-3");
+            Add("ь",2,"ho","M1,-10 L0,0 Q7,0 7,-4 Q6,-7 1,-5 M7,-4 L7,-3");
+            Add("э",0,"so","M0,-8 C5,-14 11,-6 6,-1 Q4,1 0,-1 M8,-6 L8,-4|M3,-5 L8,-5");
+            Add("ю",0,"ho",Stem+"M0,-5 L5,-5 C6,-12 14,-12 13,-5 C12,2 5,2 5,-5 M13,-6 L13,-4");
+            Add("ю",2,"ho","M0,-10 L0,0 M0,-4 L5,-5 C7,-12 14,-12 12,-4 Q9,1 6,-1 Q4,-2 5,-5 M12,-6 L12,-4");
+            Add("я",0,"ls","M0,0 Q2,0 5,-5 C-2,-5 2,-11 8,-10 Q7,2 10,-1|M5,-5 L8,-5");
+            Add("я",1,"ls","M0,0 L5,-5 C-3,-6 3,-12 8,-9 L8,-2 Q8,0 10,0|M5,-5 L8,-5");
+            Add("я",2,"ls","M0,0 L5,-5 Q-3,-7 8,-10 Q7,1 10,-1");
         }
     }
 }

@@ -1,104 +1,169 @@
 using System;
 using System.Collections.Generic;
+using System.Windows;
 using System.Windows.Media;
 
 namespace Pocherk
 {
-    // Pen centre lines. x-height = 10, baseline = 0. Each stroke normally
-    // enters at (0,-3) and leaves at (advance,-3), before slant and pressure.
-    internal static class Script
+    // Coordinates are in tenths of the lower-case body. The part after |
+    // contains delayed strokes (crossbars, dots) which never carry a join.
+    internal sealed partial class Cursive
     {
-        internal sealed class Letter
+        internal readonly Shape Outline;
+        internal readonly Point Entry, Exit, Approach, Departure;
+        internal readonly char In, Out;
+        internal readonly int Family;
+        internal readonly bool Capital;
+
+        Cursive(string path, string ends, int family, bool capital)
         {
-            internal double Width;
-            internal Geometry[] Forms;
-        }
-        internal static readonly Dictionary<char, Letter> Alphabet = new Dictionary<char, Letter>();
-        static void Add(string letters, double width, params string[] forms)
-        {
-            var item = new Letter { Width = width, Forms = Array.ConvertAll(forms, Geometry.Parse) };
-            foreach (var form in item.Forms) form.Freeze();
-            foreach (char c in letters) Alphabet[c] = item;
+            Family = family;
+            Capital = capital;
+            In = ends[0]; Out = ends[1];
+            var parts = path.Split('|');
+            var main = new Shape(Geometry.Parse(parts[0]), 1, 0, true);
+            var a = main.Paths[0];
+            var b = main.Paths[main.Paths.Count-1];
+            Entry = a[0]; Approach = a[1];
+            Exit = b[b.Length-1]; Departure = b[b.Length-2];
+            // Preserve the direction at either end, including when a curve
+            // becomes almost flat. Control points for joins are computed later.
+            var all = new Shape(Geometry.Parse(path.Replace('|',' ')),1,0,true);
+            // An extra short stroke on a closed bowl denotes the intended
+            // contact. Project it onto the actual curve, then remove the guide.
+            if (Out=='o' && b.Length==2 && (Exit-Departure).Length<=2.1 && main.Paths.Count>1)
+            {
+                all.Paths.RemoveAt(main.Paths.Count-1);
+                double distance=double.MaxValue;
+                Point closest=Exit;
+                foreach (var points in all.Paths)
+                for (int i=1;i<points.Length;i++)
+                {
+                    Vector r=points[i]-points[i-1];
+                    double t=Vector.Multiply(Exit-points[i-1],r)/Math.Max(.0001,r.LengthSquared);
+                    var candidate=points[i-1]+r*Math.Max(0,Math.Min(1,t));
+                    if ((candidate-Exit).Length<distance)
+                    { closest=candidate; distance=(candidate-Exit).Length; }
+                }
+                Exit=closest;
+            }
+            Outline = new Shape(all.Paths.ToArray(), 1, Math.Max(3,all.Bounds.Right+2),0);
         }
 
-        const string Oval = "M0,-3 Q1,-8 5,-9.7 C10,-12 8,-3 4,-.6 C-.2,2 0,-6 4,-9 Q6,-10.5 8,-9 ";
-        const string Up = "M0,-3 Q2,-6 2,-10 ";
-        const string Loop = "C8,6 5,11 2,8 C0,5 7,2 12,-3";
-        const string Cup = "C1,4 6,2 8,-10 Q7,5 12,-3";
-        const string Dots = " M3,-13 l.25,-.5 M7,-13 l.25,-.5";
-        const string Arch = "Q2,-6 1,0 C3,-12 9,-14 8,-6 ";
-        const string E = "M0,-3 C8,-6 9,-12 5,-10 C0,-8 0,7 11,-3";
-        const string E2 = "M0,-3 Q9,-6 7,-9 C4,-13 0,-5 2,-1 Q4,2 11,-3";
-        const string U = Up + Cup;
-        const string Slash = "M0,-3 Q2,-5 2,-10 Q1,-4 1,0 ";
-        const string L = "M0,-3 C1,2 4,-4 6,-10 ";
-        const string Tail = "Q8,4 12,-3";
-        const string Y = "M0,-3 Q2,-4 2,-10 C0,4 7,1 8,-10 L8,-1 ";
-
-        static Script()
+        internal static readonly Dictionary<char,List<Cursive>> Set = new Dictionary<char,List<Cursive>>();
+        // Each writer favours a specific ductus in each group: ovals,
+        // humps, ascenders, descenders, turning strokes, capitals.
+        internal static readonly string[] Groups = {
+            "аоесaoec", "иптшщцймнлunm", "вбкьъыbhkld", "друфзpgqyfj", "гжхчэюяirsvtwxz"
+        };
+        static void Add(string letters, int family, string ends, params string[] paths)
         {
-            Add("аa",12, Oval+"Q8,-10 8,-10 Q6,5 12,-3",
-                "M0,-3 C3,-11 9,-11 8,-8 C5,-14 -2,-1 3,0 Q6,0 8,-10 Q6,5 12,-3");
-            Add("б",11,"M0,-3 Q1,-11 6,-9 C11,-6 6,3 2,-1 C0,-3 1,-13 5,-15 Q9,-16 9,-18 M8,-5 Q8,-1 11,-3",
-                "M0,-3 C3,-13 10,-10 8,-4 C7,1 1,2 1,-4 C1,-16 8,-14 8,-17 M8,-4 Q9,-2 11,-3");
-            Add("в",11,"M0,-3 C12,-16 5,-23 2,-11 C0,-3 2,2 6,-1 C12,-6 7,-12 2,-6 M8,-4 Q9,-2 11,-3",
-                "M0,-3 C11,-15 4,-23 2,-10 C0,1 5,2 8,-3 C10,-9 5,-10 2,-5 M8,-3 Q9,-2 11,-3");
-            Add("г",10,"M0,-3 C3,-12 10,-12 6,-6 C0,1 6,2 10,-3",
-                "M0,-3 Q5,-13 7,-9 C9,-6 -1,1 6,0 Q8,0 10,-3");
-            Add("дg",12,Oval+"L8,-10 L8,-1 "+Loop,Oval+"Q9,-13 8,-3 C8,12 -1,12 3,6 Q6,3 12,-3");
-            Add("еe",11,E,E2);
-            Add("ё",11,E+Dots,E2+Dots);
-            Add("ж",20,"M0,-3 Q5,-16 7,-6 Q7,2 2,-.4 M6,-5 Q9,-6 10,-5 M10,-10 L10,0 M10,-5 C15,-5 12,-10 17,-10 M11,-5 C17,-6 13,5 20,-3");
-            Add("з",10,"M0,-3 C5,-17 12,-7 3,-5 C11,-7 7,10 2,8 C-2,6 7,0 10,-3");
-            Add("иu",12,U,"M0,-3 Q2,-6 2,-10 Q0,9 8,-10 L8,-3 Q8,3 12,-3");
-            Add("й",12,U+" M3,-15 Q5,-11 8,-15");
-            Add("k",12,"M0,-3 C11,-22 2,-22 2,-7 L1,0 M2,-4 C8,-6 5,-10 9,-10 M2,-5 C11,-6 5,5 12,-3");
-            Add("к",12,Slash+"M1,-4 C8,-6 5,-10 9,-10 M2,-5 C11,-6 5,5 12,-3");
-            Add("л",12,L+"Q7,5 12,-3", "M0,-3 C0,1 3,0 6,-10 Q6,4 12,-3");
-            Add("м",18,L+"L7,-.3 Q9,-3 12,-10 Q12,5 18,-3",
-                L+"Q6,9 12,-10 Q13,5 18,-3");
-            Add("н",12,Slash+"M1,-5 Q8,-4 8,-7 L8,-10 Q6,5 12,-3",
-                Slash+"M1,-4 C7,-6 9,-4 8,-10 Q6,5 12,-3");
-            Add("оo",11,"M0,-3 Q2,-10 6,-10 C11,-10 8,1 3,0 C-1,-1 2,-11 6,-10 C10,-9 5,-2 11,-3",
-                "M0,-3 C2,-10 9,-14 8,-6 C7,2 0,2 1,-4 C2,-10 7,-12 8,-8 Q7,-2 11,-3",
-                "M0,-3 Q4,-12 7,-10 C11,-6 5,3 2,-1 C0,-3 2,-10 6,-10 Q9,-10 8,-6 Q8,-1 11,-3");
-            Add("пn",12,Up+Arch+Tail,Up+"L1,0 Q8,-19 8,-4 Q7,4 12,-3");
-            Add("p",12,Up+"L1,8 M2,-4 C5,-14 10,-10 8,-4 Q6,1 2,-1 M7,-2 Q9,-1 12,-3");
-            Add("р",12,Up+"L1,8 M2,-4 C5,-14 9,-11 8,-5 "+Tail);
-            Add("сc",11,"M0,-3 Q5,-13 8,-9 L8,-8 C7,-14 -1,-3 3,-.3 Q6,1 11,-3",
-                "M0,-3 C2,-9 9,-13 8,-8 C6,-14 -1,0 5,0 Q8,0 11,-3");
-            Add("m",18,Up+Arch+"L7,0 C9,-12 15,-14 14,-5 Q13,4 18,-3",
-                Up+"L1,0 Q9,-20 7,0 Q14,-18 14,-4 Q14,4 18,-3");
-            Add("т",18,Up+"L1,0 Q9,-20 7,0 Q14,-18 14,-4 Q14,4 18,-3 M2,-13 Q9,-14 15,-13", Up+Arch+"L7,0 C9,-12 15,-14 14,-5 Q13,4 18,-3",
-                Up+"L1,0 Q9,-20 7,0 Q14,-18 14,-4 Q14,4 18,-3");
-            Add("уy",12,Y+Loop,Y+"C8,11 0,10 3,6 Q6,2 12,-3");
-            Add("ф",18,"M0,-3 Q3,-13 8,-9 C7,2 1,3 2,-4 M9,-16 L8,8 M9,-6 C16,-17 18,-1 12,0 Q9,0 9,-3 M15,-4 Q15,-1 18,-3");
-            Add("хx",12,"M0,-3 C4,-14 6,-10 6,-4 Q6,4 12,-3 M10,-10 Q7,-4 1,0");
-            Add("ц",13,Up+"C1,4 6,2 8,-10 Q7,0 9,0 C13,0 8,9 8,5 Q8,1 13,-3");
-            Add("ч",12,Up+"Q1,0 8,-7 L8,-10 Q6,5 12,-3");
-            Add("ш",18,Up+"C1,4 6,2 8,-10 C7,4 12,2 14,-10 Q13,5 18,-3 M2,3 Q7,3.6 14,2.5",
-                Up+"Q1,6 8,-10 Q7,6 14,-10 Q13,5 18,-3 M3,2.6 Q8,3 14,2.7");
-            Add("щ",19,Up+"C1,4 6,2 8,-10 C7,4 12,2 14,-10 Q13,0 15,0 C19,0 14,9 14,5 Q14,1 19,-3");
-            Add("ъ",14,"M0,-3 Q1,-10 5,-10 L5,-2 C5,3 14,-2 10,-5 Q8,-7 5,-5 M11,-3 Q12,-2 14,-3");
-            Add("ы",16,Up+"L2,-2 C2,3 11,-2 7,-5 Q5,-7 2,-5 M8,-3 Q11,-3 12,-10 Q10,5 16,-3");
-            Add("ь",11,Up+"L2,-2 C2,3 11,-2 7,-5 Q5,-7 2,-5 M8,-3 Q9,-2 11,-3");
-            Add("э",11,"M0,-3 Q1,-10 5,-10 C12,-11 8,4 2,-1 M4,-5 Q8,-6 8,-5 M8,-4 Q8,-1 11,-3");
-            Add("ю",17,Slash+"M1,-5 L7,-5 C10,-14 16,-10 14,-4 C12,3 5,1 7,-5 M14,-5 Q14,-1 17,-3");
-            Add("я",12,"M0,-3 Q1,2 5,-5 C-2,-6 5,-11 8,-10 Q7,5 12,-3 M5,-5 L8,-6");
-            Add("i",6,Up+"Q0,4 6,-3 M2,-14 l.2,-.6");
-            Add("l",7,"M0,-3 C12,-22 1,-22 2,-5 Q2,4 7,-3");
-            Add("b",12,"M0,-3 C12,-23 1,-22 2,-6 L2,0 C4,-12 11,-14 8,-4 Q5,3 2,-1 M8,-4 Q8,-1 12,-3");
-            Add("d",12,Oval+"L9,-17 Q6,5 12,-3");
-            Add("f",9,"M0,-3 C10,-20 3,-23 2,-12 L2,7 C6,4 6,0 2,-2 Q6,-1 9,-3 M0,-9 L7,-10");
-            Add("h",12,"M0,-3 C11,-22 2,-22 2,-7 "+Arch+Tail);
-            Add("j",7,Up+"C3,11 -5,10 -3,6 Q0,3 7,-3 M2,-14 l.2,-.6");
-            Add("q",12,Oval+"L8,-10 L8,8 Q8,2 12,-3");
-            Add("r",10,Up+"Q0,-6 1,0 Q4,-14 8,-9 Q5,-2 10,-3");
-            Add("s",10,"M0,-3 Q3,-6 5,-10 C3,-7 11,-2 5,0 Q2,1 1,-2 M7,-2 Q8,-1 10,-3");
-            Add("t",8,"M0,-3 Q2,-7 3,-15 Q0,6 8,-3 M0,-9 L7,-10");
-            Add("v",12,Up+"Q2,7 6,-2 Q11,-14 8,-9 Q6,-2 12,-3");
-            Add("w",18,Up+"C1,4 6,2 8,-10 Q9,7 12,-2 Q17,-14 14,-9 Q12,-2 18,-3");
-            Add("z",11,"M0,-3 Q3,-12 8,-10 L2,-.5 Q7,1 11,-3");
+            foreach (var p in paths)
+            {
+                var form = new Cursive(p,ends,family,char.IsUpper(letters[0]));
+                foreach (char c in letters)
+                {
+                    List<Cursive> list;
+                    if (!Set.TryGetValue(c,out list)) Set[c]=list=new List<Cursive>();
+                    list.Add(form);
+                }
+            }
+        }
+
+        // In: h = high reversal, o = oval contact, s = flowing start,
+        // l = low turn, x = lift. Out: s = follow tangent, o = bowl,
+        // d = turn at the foot of a downstroke, x = lift.
+        const string Ring = "M0,-5 C.4,-11 7,-12 7,-6 C7,1 0,2 0,-4.8 ";
+        const string Pear = "M0,-4 C1,-9 6,-13 7,-8 C8,-3 4,1 1,0 Q-.6,-1 0,-4 ";
+        const string A = "M0,-4 Q1,-10 6,-10 C2,-11 -3,-1 2,0 Q6,0 7,-10 ";
+        const string Cup = "M.5,-10 C-1,4 4,3 7,-10 ";
+        const string Finish = "Q6,2 9,-.6";
+        const string Arch = "M1,-10 L0,0 C2,-11 8,-14 7,-5 Q6,1 9,-.5";
+        const string Double = "M1,-10 L0,0 C2,-11 7,-14 6,0 C8,-11 14,-13 13,-5 Q12,1 15,-.6";
+        const string Loop = "C7,13 -4,8 3,3 Q5,1 8,-1";
+        const string Accent = "|M2,-14 Q4,-10 7,-14";
+        const string Third = "M.5,-10 C-1,4 4,3 7,-10 C6,4 11,3 13,-10 ";
+        const string Down = "Q7,0 9,0 C13,0 8,8 7,5 Q6,4 11,-1";
+        const string Stem = "M1,-10 Q0,-5 0,0 ";
+        const string Hump = "M0,0 Q2,1 5,-10 ";
+
+        static Cursive()
+        {
+            // Four basic movement families. A number of letters share a
+            // movement without sharing the pen entry, return or final stroke.
+            Add("оo",0,"oo",Ring+"M6,-9 Q8,-9 7,-5", Pear+"M7,-8 Q6,-5 8,-5");
+            Add("оo",1,"oo","M0,-5 C1,-12 8,-12 8,-5 C8,2 0,2 0,-5 M8,-5 L8.2,-5.1",
+                "M0,-6 C2,-12 9,-11 8,-4 C7,2 -1,1 0,-6 M7,-8 Q7,-5 8,-4");
+            Add("оo",2,"so","M0,-3 Q1,-9 6,-10 C10,-9 6,1 2,0 Q-1,-.5 0,-4 M7,-9 L7,-7",
+                "M0,-3 Q3,-12 7,-10 C9,-6 5,1 1,0 Q-1,-1 0,-4 M7,-9 L7,-7");
+            Add("оo",3,"os","M0,-5 C1,-12 8,-11 7,-5 C6,2 0,1 0,-5 M5,-10 Q7,-4 9,-5",
+                "M0,-4 C0,-11 8,-12 7,-6 C6,2 -1,1 0,-4 M6,-9 Q7,-4 9,-4");
+            Add("аa",0,"os",Ring+"M7,-10 "+Finish, Pear+"M7,-10 Q6,1 9,-1");
+            Add("аa",1,"os","M0,-5 C1,-12 8,-11 7,-6 C6,1 0,2 0,-5 M7,-9 C7,-6 6,1 9,0",
+                "M0,-6 C2,-12 8,-10 7,-5 C6,2 -1,1 0,-6 M7,-9 Q6,0 9,0");
+            Add("аa",2,"ss",A+"L7,-2 Q7,1 9,-1",
+                "M0,-3 Q3,-11 7,-10 C4,-13 -3,-1 1,0 Q5,1 7,-10 Q6,3 9,-1");
+            Add("аa",3,"os","M0,-5 C2,-11 8,-11 7,-7 Q4,1 1,0 Q-1,-1 0,-5 M7,-10 Q5,3 10,-1",
+                Pear+"M7,-9 C6,-5 6,2 10,-1");
+            Add("еe",0,"ss","M0,-4 C8,-6 7,-13 3,-9 C-2,-5 0,3 7,-1",
+                "M0,-3 Q8,-8 5,-10 C1,-11 -3,4 7,-1");
+            Add("еe",1,"os","M0,-5 Q11,-5 7,-9 C2,-13 -1,-5 1,-2 Q3,1 8,-1",
+                "M0,-5 C2,-4 10,-6 7,-9 C2,-13 -2,-2 2,-.5 Q4,1 8,-1");
+            Add("еe",2,"ss","M0,-3 C7,-7 6,-11 4,-10 Q0,-9 1,-2 Q1,1 7,-1",
+                "M0,-4 Q7,-7 5,-10 C2,-12 -1,-1 2,0 Q4,1 7,-1");
+            Add("еe",3,"ss","M0,-4 C9,-6 8,-12 3,-9 C-2,-6 -1,4 9,-2");
+            Add("сc",0,"os","M0,-5 Q3,-12 7,-9 C5,-12 0,-8 0,-4 Q0,2 7,-1");
+            Add("сc",1,"os","M0,-5 C1,-9 6,-12 8,-8 M0,-5 Q0,2 8,-1");
+            Add("сc",2,"ss","M0,-4 C3,-10 6,-12 7,-8 C4,-12 -1,-3 2,-.5 Q3,1 7,-1");
+            Add("сc",3,"os","M0,-5 C1,-10 6,-11 7,-8 M0,-5 C-1,1 4,1 8,-1");
+
+            Add("иu",0,"hs",Cup+Finish,"M1,-10 Q-2,9 7,-10 Q6,2 9,-1");
+            Add("иu",1,"hs","M0,-10 L0,-3 Q1,4 7,-9 Q6,2 9,0");
+            Add("иu",2,"hs","M1,-10 L0,0 Q3,0 7,-10 L7,-1 Q7,0 9,-.4");
+            Add("иu",3,"hs","M1,-10 C-2,4 4,2 8,-9 C7,-3 7,1 10,-1");
+            Add("й",0,"hs",Cup+Finish+Accent);
+            Add("й",2,"hs","M1,-10 Q-1,8 7,-10 Q6,2 9,-1"+Accent);
+            Add("пn",0,"hs",Arch,"M.5,-10 L0,0 Q8,-19 7,-4 Q7,1 9,-1");
+            Add("пn",1,"hs","M0,-10 L.3,0 M.2,-6 C1,-11 8,-12 8,-6 Q7,1 10,0");
+            Add("пn",2,"hs","M1,-10 L0,0 L6,-10 Q7,-12 7,-3 Q7,1 9,-1");
+            Add("пn",3,"hs","M1,-9 L0,0 Q3,-11 7,-10 C10,-10 6,2 11,-.5");
+            Add("н",0,"hs",Stem+"M0,-5 Q6,-4 7,-7 L7,-10 "+Finish);
+            Add("н",1,"hs","M0,-10 Q0,-6 .4,0 M8,-10 Q7,1 10,0|M0,-5 Q4,-6 8,-5");
+            Add("н",2,"hs","M1,-10 L0,0 Q0,-6 7,-6 L7,-10 Q6,2 9,-1");
+            Add("н",3,"hs","M1,-10 Q0,-7 0,0 M0,-4 Q6,-6 8,-5 M8,-10 Q7,2 11,-1");
+            Add("л",0,"ls",Hump+"Q6,3 10,-1");
+            Add("л",1,"ls","M0,-.5 Q3,0 4,-8 Q5,-12 6,-8 Q7,1 10,0");
+            Add("л",2,"ls","M0,-1 L1,0 L6,-10 L8,-1 Q8,0 10,-.5");
+            Add("л",3,"ls","M0,-1 C2,3 5,-8 6,-10 Q8,3 11,-1");
+            Add("м",0,"ls",Hump+"L6,0 Q8,-3 11,-10 Q12,2 15,-1");
+            Add("м",1,"ls","M0,0 Q2,0 3,-10 Q6,0 7,-2 L11,-10 Q11,1 14,0");
+            Add("м",2,"ls","M0,0 L4,-10 L6,-1 L11,-10 L12,-1 Q12,0 14,-.6");
+            Add("м",3,"ls",Hump+"Q5,9 12,-10 Q13,3 16,-1");
+            Add("тm",0,"hs",Double,"M1,-10 L0,0 Q7,-20 6,0 Q13,-18 13,-4 Q13,1 15,-1");
+            Add("тm",1,"hs","M0,-10 L0,0 M0,-6 C0,-11 7,-12 7,-6 L7,0 M7,-6 C8,-11 14,-12 14,-6 Q13,1 16,0");
+            Add("тm",2,"hs","M1,-10 L0,0 Q7,-18 6,-.4 Q13,-19 12,-4 Q12,1 14,-1");
+            Add("тm",3,"hs","M1,-10 Q1,-5 0,0 C4,-14 9,-13 7,0 C12,-15 16,-11 15,-4 Q14,1 17,-1");
+            Add("ш",0,"hs",Third+"Q12,2 15,-1");
+            Add("ш",1,"hs","M0,-10 L0,-3 Q1,4 7,-8 Q6,6 14,-10 Q13,1 16,0");
+            Add("ш",2,"hs","M1,-10 Q-1,7 7,-10 Q5,7 13,-10 Q12,2 15,-1");
+            Add("ш",3,"hs","M1,-10 C-2,4 6,2 8,-9 C6,4 13,2 15,-10 Q14,2 18,-1");
+            Add("ц",0,"hs",Cup+Down);
+            Add("ц",1,"hs",Cup+"Q6,0 9,0 Q11,0 10,5 M9,0 Q10,0 11,-1");
+            Add("щ",0,"hs",Third+"Q12,1 15,0 C19,0 14,8 13,5 Q12,4 17,-1");
+            Add("щ",1,"hs",Third+"Q12,0 15,0 Q17,0 16,5 M15,0 Q16,0 17,-1");
+            Add("л",0,"ls","M0,-1 Q2,3 5,-10 Q6,3 10,-.5");
+            Add("л",1,"ls","M0,0 Q3,0 4,-9 Q5,-11 6,-8 Q7,2 10,-.5");
+            Add("л",2,"ls","M0,-1 Q1,2 5,-10 L8,-2 Q8,0 10,-1");
+            Add("л",3,"ls","M0,0 C3,1 4,-6 6,-10 C7,-4 7,1 11,0");
+            Add("н",0,"hs","M.5,-10 Q0,-6 0,0 M0,-4 Q8,-6 7,-10 Q6,1 9,-1");
+            Add("н",1,"hs","M.5,-10 L0,0 M7,-10 Q7,1 9,0|M0,-5 L7,-5");
+            Add("н",2,"hs","M1,-10 L0,0 M0,-4 L7,-6 M7,-10 Q6,2 9,-1");
+            Add("н",3,"hs","M1,-10 L0,0 M0,-6 Q6,-4 8,-6 M8,-10 Q7,3 11,-1");
+            Add("т",4,"sd","M0,-8 Q4,-11 10,-10 M5,-10 L5,0");
+            Add("т",4,"ss","M0,-9 Q4,-10 10,-9 M5,-10 Q4,1 7,-.5");
+            Stems();
+            Capitals();
+            Roman();
         }
     }
 }
