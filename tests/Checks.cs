@@ -6,7 +6,7 @@ using System.IO;
 using System.Threading;
 using Pocherk;
 
-class Tests
+partial class Tests
 {
     static void Assert(bool b, string reason) { if (!b) throw new Exception(reason); }
 
@@ -26,32 +26,26 @@ class Tests
         {
             new Application();
             Hand.Load();
+            Inspect();
             Assert(Hand.All.Count == 16, "Samples");
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen())
+            Proofs();
+            foreach (var h in Hand.All)
             {
-                dc.DrawRectangle(Brushes.White,null,new Rect(0,0,1100,16*66));
-                int y = 46;
-                foreach (var h in Hand.All)
-                {
-                    Console.WriteLine(h.Id + " " + h.Alternatives.Count);
-                    string abc = "ЁёABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-                    for (int k=0x410; k<=0x44f; k++) abc += (char)k;
-                    foreach (char c in abc)
-                        Assert(h.Font.CharacterToGlyphMap.ContainsKey(c), h.Id + " missing " + c);
-                    var sample = new Manuscript(h, "Привет! Ещё идёт снег. Ёжик, мама, ооо, ттт. Hello, Anna! 2026", 121, CancellationToken.None);
-                    Ink.Row(dc, sample, 0, sample.Marks.Count, 26, y, null);
-                    y += 66;
-                    var page = new Manuscript(h, "A  B\r\n\r\nА\n\tЁ\u0378💙"+abc, 10, CancellationToken.None);
-                    Assert(page.Marks[1].Space && page.Marks[2].Space && page.Marks[8].Advance == 40, "Whitespace");
-                    Assert(page.Wrap(10000).Count == 5 && page.Wrap(150).Count > 10, "Wrap");
-                    var repeats = new Manuscript(h, "ааааоооо", 21, CancellationToken.None);
-                    Assert(repeats.Marks[1].Seed != repeats.Marks[2].Seed, "Repetition");
-                    if (h.Id == "pen" || h.Id == "caveat" || h.Id == "playpensans" || h.Id == "shantellsans")
-                        Assert(repeats.Marks[0].Shape != repeats.Marks[1].Shape, "Alternate");
-                }
+                Console.WriteLine(h.Id + " " + h.Alternatives.Count);
+                string abc = "ЁёABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+                for (int k=0x410; k<=0x44f; k++) abc += (char)k;
+                foreach (char c in abc)
+                    Assert(h.Font.CharacterToGlyphMap.ContainsKey(c), h.Id + " missing " + c);
+                var letters = new Manuscript(h,abc,55,CancellationToken.None);
+                foreach (var m in letters.Marks) Assert(m.Shape.Monoline,"Missing single stroke "+h.Id);
+                var page = new Manuscript(h, "A  B\r\n\r\nА\n\tЁ\u0378💙"+abc, 10, CancellationToken.None);
+                Assert(page.Marks[1].Space && page.Marks[2].Space && page.Marks[8].Advance == 40, "Whitespace");
+                Assert(page.Wrap(10000).Count == 5 && page.Wrap(150).Count > 10, "Wrap");
+                var repeats = new Manuscript(h, "ааааоооо", 21, CancellationToken.None);
+                Assert(repeats.Marks[1].Seed != repeats.Marks[2].Seed, "Repetition");
+                Assert(repeats.Marks[0].Shape != repeats.Marks[1].Shape, "Alternate "+h.Id);
             }
-            Save(visual,1100,16*66,"build/samples.png");
+
             var script = new Manuscript(Hand.All[0],
                 "абвгдеёжзийклмнопрстуфхцчшщъыьэюя\nabcdefghijklmnopqrstuvwxyz\n" +
                 "Съешь ещё этих мягких французских булок, да выпей чаю!\n" +

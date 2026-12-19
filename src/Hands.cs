@@ -12,6 +12,8 @@ namespace Pocherk
         internal readonly double Em;
         internal readonly bool Tight, Linked;
         internal readonly GlyphTypeface Font;
+        internal readonly Rhythm Style;
+        internal Dictionary<ushort, Point[][]> Trails;
         internal readonly Dictionary<string, ushort[]> Alternatives = new Dictionary<string, ushort[]>();
         internal static readonly List<Hand> All = new List<Hand>();
 
@@ -23,6 +25,7 @@ namespace Pocherk
         Hand(string id, string name, double em, bool linked = false, bool tight = false)
         {
             Id = id;
+            Style = Rhythm.For(id);
             Name = name;
             Em = em;
             Linked = linked;
@@ -51,6 +54,7 @@ namespace Pocherk
             new Hand("comicrelief", "Comic Relief", 26);
             new Hand("hachimarupop", "Hachi Maru Pop", 24, false, true);
 
+            Pocherk.Trails.Load();
             using (var stream = Application.GetResourceStream(Resource("variants.dat")).Stream)
             using (var reader = new StreamReader(stream))
             {
