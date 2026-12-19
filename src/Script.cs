@@ -47,6 +47,22 @@ namespace Pocherk
                 }
                 Exit=closest;
             }
+            // Straight sections also have to pass through the changing pen
+            // axis. Transforming only their endpoints leaves rigid stems.
+            for (int i=0;i<all.Paths.Count;i++)
+            {
+                var points=all.Paths[i];
+                var samples=new List<Point> { points[0] };
+                for (int j=1;j<points.Length;j++)
+                {
+                    var direction=points[j]-points[j-1];
+                    int steps=Math.Max(1,(int)Math.Ceiling(direction.Length/2.5));
+                    for (int k=1;k<steps;k++)
+                        samples.Add(points[j-1]+direction*((double)k/steps));
+                    samples.Add(points[j]);
+                }
+                all.Paths[i]=samples.ToArray();
+            }
             Outline = new Shape(all.Paths.ToArray(), 1, Math.Max(3,all.Bounds.Right+2),0);
         }
 
@@ -139,14 +155,8 @@ namespace Pocherk
             Add("м",1,"ls","M0,0 Q2,0 3,-10 Q6,0 7,-2 L11,-10 Q11,1 14,0");
             Add("м",2,"ls","M0,0 L4,-10 L6,-1 L11,-10 L12,-1 Q12,0 14,-.6");
             Add("м",3,"ls",Hump+"Q5,9 12,-10 Q13,3 16,-1");
-            Add("тm",0,"hs",Double,"M1,-10 L0,0 Q7,-20 6,0 Q13,-18 13,-4 Q13,1 15,-1");
-            Add("тm",1,"hs","M0,-10 L0,0 M0,-6 C0,-11 7,-12 7,-6 L7,0 M7,-6 C8,-11 14,-12 14,-6 Q13,1 16,0");
-            Add("тm",2,"hs","M1,-10 L0,0 Q7,-18 6,-.4 Q13,-19 12,-4 Q12,1 14,-1");
-            Add("тm",3,"hs","M1,-10 Q1,-5 0,0 C4,-14 9,-13 7,0 C12,-15 16,-11 15,-4 Q14,1 17,-1");
-            Add("ш",0,"hs",Third+"Q12,2 15,-1");
-            Add("ш",1,"hs","M0,-10 L0,-3 Q1,4 7,-8 Q6,6 14,-10 Q13,1 16,0");
-            Add("ш",2,"hs","M1,-10 Q-1,7 7,-10 Q5,7 13,-10 Q12,2 15,-1");
-            Add("ш",3,"hs","M1,-10 C-2,4 6,2 8,-9 C6,4 13,2 15,-10 Q14,2 18,-1");
+            Add("m",0,"hs",Double,"M1,-10 L0,0 Q7,-20 6,0 Q13,-18 13,-4 Q13,1 15,-1");
+            Add("m",1,"hs","M0,-10 L0,0 M0,-6 C0,-11 7,-12 7,-6 L7,0 M7,-6 C8,-11 14,-12 14,-6 Q13,1 16,0");
             Add("ц",0,"hs",Cup+Down);
             Add("ц",1,"hs",Cup+"Q6,0 9,0 Q11,0 10,5 M9,0 Q10,0 11,-1");
             Add("щ",0,"hs",Third+"Q12,1 15,0 C19,0 14,8 13,5 Q12,4 17,-1");
@@ -159,9 +169,8 @@ namespace Pocherk
             Add("н",1,"hs","M.5,-10 L0,0 M7,-10 Q7,1 9,0|M0,-5 L7,-5");
             Add("н",2,"hs","M1,-10 L0,0 M0,-4 L7,-6 M7,-10 Q6,2 9,-1");
             Add("н",3,"hs","M1,-10 L0,0 M0,-6 Q6,-4 8,-6 M8,-10 Q7,3 11,-1");
-            Add("т",4,"sd","M0,-8 Q4,-11 10,-10 M5,-10 L5,0");
-            Add("т",4,"ss","M0,-9 Q4,-10 10,-9 M5,-10 Q4,1 7,-.5");
             Stems();
+            Everyday();
             Capitals();
             Roman();
         }

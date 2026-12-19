@@ -68,7 +68,7 @@ namespace Pocherk
         internal Point Exit, Entry, Control1, Control2;
         internal Cursive Form;
         internal char Letter;
-        internal double Tall;
+        internal double Tall, Body, Shoulder, Finish, Tilt;
         internal double Lead, Right, Rise, RiseEnd, Scale, Height, Lean, Bow, Loop, Tip;
         internal Point PointAt(Point p)
         {
@@ -76,9 +76,16 @@ namespace Pocherk
             double t = Math.Max(-.4,Math.Min(1.4,x / Shape.Width));
             if (Form != null)
             {
-                if (y < -10) y=-10+(y+10)*Tall;
+                // A fast middle stroke loses height without shortening the
+                // loops of д/у or the shaft of р. Adapt both join anchors too.
+                double v0 = -y*.1;
+                if (y < -10) y=-10*Body+(y+10)*Tall;
                 else if (y>0) y*=Tall;
-                double v0=-y*.1;
+                else y*=Body;
+                // Offset the middle reversal smoothly, leaving the feet fixed.
+                double rise = Math.Max(0, Math.Min(1, v0));
+                y += rise*(Shoulder*4*t*(1-t) + Tilt*(t-.45));
+                v0 = Math.Max(-.6, Math.Min(1.6,v0));
                 double bowl=Math.Max(-.65,4*v0*(1-v0));
                 double edge=Math.Max(-.3,4*t*(1-t));
                 double height=y*Height;
@@ -118,12 +125,12 @@ namespace Pocherk
             return face;
         }
 
-        int Next(int code, int count)
+        int Next(int code, int count, bool consecutive=false)
         {
             if (count <= 1) return 0;
             int old;
             int n = random.Next(count);
-            if (last.TryGetValue(code, out old) && n == old)
+            if (last.TryGetValue(code, out old) && n == old && (consecutive || random.Next(4)==0))
                 n = (old + 1 + random.Next(count - 1)) % count;
             last[code] = n;
             return n;
@@ -188,6 +195,8 @@ namespace Pocherk
                        .Replace("е\u0308","е").Replace("Е\u0308","Е");
             var style = hand.Style;
             double pace=0, slant=0, height=0, drift=0, speed=0, lift=0;
+            double swing=0, pressure=0, pulse=0;
+            int position=0;
             var previous = new Profile();
             var current = new Profile();
             Mark before = new Mark();
@@ -201,7 +210,7 @@ namespace Pocherk
                     if (ch == '\r' && i+1 < text.Length && text[i+1] == '\n') i++;
                     Marks.Add(new Mark { Break = true });
                     before = new Mark();
-                    drift = lift = speed = 0;
+                    drift = lift = speed = swing = pressure = pulse = 0;
                     first = true;
                     continue;
                 }
@@ -218,28 +227,41 @@ namespace Pocherk
                 bool final = i+1 == text.Length || !char.IsLetter(text, i+1);
                 if (first)
                 {
-                    pace = pace*.35 + Signed()*.75;
+                    position=0;
+                    pace = pace*.26 + Signed()*.85;
+                    swing = Signed()*.73;
+                    pressure = Signed()*.55;
+                    pulse = Signed()*.55;
                     slant = slant*.46 + Signed()*.61;
                     height = height*.4 + Signed()*.71;
                 }
-                speed = speed*.75 + Signed()*.43 - drift*.12;
-                drift = Math.Max(-2,Math.Min(2,drift+speed));
-                slant = .85*slant + .22*Signed();
-                height = .8*height + .28*Signed();
+                // Tempo persists for a few movements. The writer slows
+                // down at the start and changes direction at a pen lift.
+                pulse = .68*pulse + .54*Signed();
+                swing = .70*swing + .45*Signed();
+                pressure = .61*pressure + .56*Signed();
+                double rush = Math.Min(1,position*.48) * (final ? .44 : 1);
+                double tempo = .72*pace + .55*pulse;
+                speed = speed*.66 + Signed()*.50 - drift*.11 + .27*swing;
+                drift = Math.Max(-2.7,Math.Min(2.7,drift+speed));
+                slant = .78*slant + .32*Signed() + tempo*.07;
+                height = .79*height + .32*Signed();
                 double amount = style.Motion;
+                position++;
                 var choices=Cursive.Choose(style,ch,final ? '\0' : text[i+1],final);
                 Cursive form=null;
                 if (choices!=null)
                 {
-                    int pick=Next(ch,choices.Length);
+                    int pick=Next(ch,choices.Length,before.Letter==ch);
                     form=choices[pick];
                 }
                 Shape shape = form==null ? Select(code,first,final) : form.Outline;
-                double next = drift * amount + .39*amount*Signed();
+                double next = drift * amount + .47*amount*Signed();
+                if (first) lift = next - swing;
                 var m = new Mark { Shape=shape, Form=form, Letter=ch, Seed=random.Next(),
-                    Scale=style.Aspect*(1 + .056*pace + .048*Signed()*amount),
-                    Height=1 + amount*(.065*height + .042*Signed() - .02*pace),
-                    Lean=style.Lean + amount*(.098*slant + .035*Signed()),
+                    Scale=style.Aspect*(1 + .092*tempo + .068*Signed()*amount),
+                    Height=1 + amount*(.082*height + .047*Signed() - .018*pace),
+                    Lean=style.Lean + amount*(.14*slant + .043*Signed()),
                     Rise=lift, RiseEnd=next,
                     Bow=Signed()*.55*amount, Loop=Signed()*.65*amount, Tip=Signed()*.46*amount };
                 if (form!=null)
@@ -249,9 +271,35 @@ namespace Pocherk
                     if (ch=='ш' || ch=='щ' || ch=='т') m.Scale*=1.035;
 
                     m.Height*=style.Size;
-                    m.Tall=style.Long + .055*Signed();
+                    m.Body=form.Capital ? 1 : style.Body*(1 + .068*pressure -
+                        style.Compression*(rush*(.74+.35*tempo)-.28));
+                    m.Tall=(form.Capital ? 1.02 : style.Long) + .10*Signed();
+                    m.Shoulder=form.Capital ? .5*Signed() : .82*Signed() + .38*pressure;
+                    m.Tilt=(form.Capital ? .88 : 1.32)*(swing+.62*Signed());
+                    m.Finish=Math.Max(.64,style.Release*(1+.32*tempo+.26*Signed()));
+                    if (final && i+1<text.Length && char.IsPunctuation(text[i+1]))
+                        m.Finish=Math.Min(1.12,m.Finish);
+                    // Habitual proportions survive a change of speed.
+                    if (ch=='ш' || ch=='щ') m.Body*=1.09;
+                    if ("есec".IndexOf(ch)>=0 && !first)
+                        m.Body*=1-style.Compression*.67;
+                    if (ch=='т') m.Body*=1.06;
+                    if (ch=='р' || ch=='у' || ch=='д')
+                        m.Tall*=1+.12*tempo;
+                    if (ch=='о' && final)
+                    {
+                        m.Body*=.94;
+                        m.Scale*=1+.08*swing;
+                    }
+                    if (ch=='и' && (before.Letter=='ш' || (!final && text[i+1]=='ш')))
+                        m.Body*=.91;
+                    if (!form.Capital && "итшпмнщ".IndexOf(ch)>=0)
+                    {
+                        m.Shoulder*=1.32;
+                        m.Scale*=1 - style.Compression*.41*rush;
+                    }
                     if (ch=='б' && i>0 && text[i-1]=='б') m.Tall*=.94;
-                    m.Bow*=.84; m.Loop*=.79;
+                    m.Bow*=.94; m.Loop*=.91;
                 }
                 else
                 {
@@ -262,7 +310,7 @@ namespace Pocherk
                 current.Measure(m);
                 if (before.Shape != null)
                 {
-                    double gap = style.Gap + amount*(.59*Signed()-.35*pace);
+                    double gap = style.Gap + amount*(.76*Signed()+.50*pulse-.23*pace);
                     bool pair = form!=null && before.Form!=null && !form.Capital;
                     if (pair)
                     {
@@ -271,10 +319,31 @@ namespace Pocherk
                         if (ch=='ш' || ch=='щ' || ch=='т') gap+=.32;
                         if (before.Letter=='б' || before.Letter=='о') gap+=.5;
                     }
+                    // Separate runs of visually similar upstrokes. A short
+                    // low approach keeps the letter boundary readable.
+                    if (pair && "ишщу".IndexOf(before.Letter)>=0 && "ишщут".IndexOf(ch)>=0)
+                        gap+=1.7+.40*style.Turn;
+                    if (before.Form!=null && char.IsPunctuation(ch))
+                        gap=Math.Max(gap,5.5);
                     double step = previous.Spacing(current,Math.Max(3.1,gap));
                     double natural = before.Advance-before.Lead;
                     m.Lead = step-natural;
                     if (pair) Cursive.Join(before,ref m,step,style);
+                    if (before.Form!=null && !m.Joined && before.Form.Out=='s')
+                    {
+                        // Reserve the release before punctuation and pen lifts.
+                        if (pair)
+                        {
+                            before.Finish=Math.Min(before.Finish,.82);
+                            Marks[Marks.Count-1]=before;
+                        }
+                        double reach=(1.65+before.Tip)*before.Finish;
+                        var tail=before.PointAt(before.Form.Exit);
+                        // A descender (e.g. у) may return underneath the
+                        // previous stroke without colliding at the baseline.
+                        double limit=current.LeftAt(tail.Y);
+                        m.Lead+=Math.Max(0,tail.X+reach+3.4-step-limit);
+                    }
                 }
                 // A flourish must not consume the following space or move the pen backwards.
                 m.Advance = Math.Max(1,m.Lead + shape.Width*m.Scale);
@@ -367,6 +436,15 @@ namespace Pocherk
             }
             return delta + gap;
         }
+
+        internal double LeftAt(double y)
+        {
+            int band=(int)((y+42)*.5);
+            double edge=1000;
+            for (int i=Math.Max(0,band-2);i<=Math.Min(Count-1,band+1);i++)
+                edge=Math.Min(edge,left[i]);
+            return edge;
+        }
     }
 
     internal static class Ink
@@ -414,24 +492,13 @@ namespace Pocherk
                     if (m.Form!=null)
                     {
                         var style=page.Hand.Style;
-                        bool bar=(m.Letter=='т' && (style.Bars&1)!=0) ||
-                                 (m.Letter=='ш' && (style.Bars&2)!=0);
-                        if (bar)
-                        {
-                            double y=m.Letter=='т' ? -12.6 : 2.6;
-                            var a=m.PointAt(new Point(1.25+m.Tip*1.8,y));
-                            var b=m.PointAt(new Point(shape.Bounds.Right-1.5+m.Loop,y-.35+m.Bow));
-                            a.Offset(x+m.Lead,baseline); b.Offset(x+m.Lead,baseline);
-                            path.BeginFigure(a,false,false);
-                            path.QuadraticBezierTo(new Point((a.X+b.X)*.5,a.Y+m.Tip),b,true,true);
-                        }
                         // A leading upstroke belongs to the first stem only.
                         if (m.Form.In=='h' && !m.Form.Capital && (i==start || !m.Joined)
                             && (i==start || page.Marks[i-1].Shape==null) && style.Turn>=1)
                         {
                             Point head=m.PointAt(m.Form.Entry);
                             head.Offset(x+m.Lead,baseline);
-                            double lift=3.5+m.Tip;
+                            double lift=(3.1+m.Tip)*m.Finish;
                             double reach=lift*m.Lean+2.4;
                             path.BeginFigure(head+new Vector(-reach,lift),false,false);
                             path.QuadraticBezierTo(head+new Vector(-reach*.28,lift*.42),head,true,true);
@@ -446,7 +513,9 @@ namespace Pocherk
                                 dir.Normalize();
                                 a.Offset(x+m.Lead,baseline);
                                 path.BeginFigure(a,false,false);
-                                path.QuadraticBezierTo(a+dir*1.1,a+new Vector(1.6+m.Tip,-.8+m.Loop),true,true);
+                                double reach=(1.65+m.Tip)*m.Finish;
+                                path.QuadraticBezierTo(a+dir*(reach*.5),
+                                    a+new Vector(reach,(-.64+m.Loop)*m.Finish),true,true);
                             }
                         }
                     }

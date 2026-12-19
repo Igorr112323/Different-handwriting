@@ -10,6 +10,37 @@ partial class Tests
 {
     static void Assert(bool b, string reason) { if (!b) throw new Exception(reason); }
 
+    static void PlainLetters(Hand hand)
+    {
+        foreach (char letter in "тш")
+        {
+            var forms=hand.Style.Palette[letter];
+            Assert(forms.Length>=2,"No alternates for "+letter);
+            foreach (var form in forms)
+                Assert(form.Outline.Paths.Count==1,"Detached mark in "+hand.Name+letter);
+            for (int seed=0;seed<8;seed++)
+            {
+                var page=new Manuscript(hand,letter.ToString(),seed,CancellationToken.None);
+                var visual=new DrawingVisual();
+                using (var dc=visual.RenderOpen()) Ink.Row(dc,page,0,1,30,42,null);
+                var drawing=(GeometryDrawing)visual.Drawing.Children[0];
+                foreach (var figure in drawing.Geometry.GetFlattenedPathGeometry().Figures)
+                {
+                    // Entry, body and release all touch the main letter.
+                    // A decorative overline or underline would fail here.
+                    Point p,q;
+                    var geometry=new PathGeometry(new[]{figure.Clone()});
+                    geometry.GetPointAtFractionLength(1,out q,out p);
+                    p=figure.StartPoint;
+                    var offset=new Vector(30,42);
+                    var mark=page.Marks[0];
+                    Assert(Math.Min(DistanceToInk(mark,p-offset),DistanceToInk(mark,q-offset))<.5,
+                        "Detached stroke in "+hand.Name+" "+letter);
+                }
+            }
+        }
+    }
+
     internal static void Save(Visual visual, int width, int height, string file)
     {
         var bmp = new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
@@ -32,7 +63,7 @@ partial class Tests
             Proofs();
             foreach (var h in Hand.All)
             {
-
+                PlainLetters(h);
                 string abc = "ЁёABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
                 for (int k=0x410; k<=0x44f; k++) abc += (char)k;
                 foreach (char c in abc)

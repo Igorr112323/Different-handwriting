@@ -58,7 +58,6 @@ namespace Pocherk
             {
                 int group = Array.FindIndex(Groups, g=>g.IndexOf(pair.Key)>=0);
                 int preferred = style.Families[group<0 ? 5 : group]-'0';
-                if (pair.Key=='т' && style.ShortT) preferred=4;
                 var forms = pair.Value.FindAll(f=>f.Family==preferred);
                 if (forms.Count==0)
                     forms = pair.Value.FindAll(f=>f.Family==(preferred%2));
@@ -94,7 +93,11 @@ namespace Pocherk
             // between two halves of one gesture.
             bool high = next.In=='h';
             bool oval = first.Out=='o';
-            if (high && first.Exit.Y < -3 && style.Lifts && right.Letter!='и') return;
+            if (high && first.Exit.Y < -3 && style.Lifts && right.Letter!='и' &&
+                right.Letter!='у') return;
+            // In separated hands break the run of five similar stems
+            // at the letter boundary, never in the middle of a letter.
+            if (style.Lifts && left.Letter=='и' && right.Letter=='ш') return;
             if (style.Lifts && "жфъ".IndexOf(right.Letter)>=0) return;
 
             var a = left.PointAt(first.Exit);
@@ -107,7 +110,7 @@ namespace Pocherk
             // advances further to the right when the whole hand leans.
             double lean=(left.Lean+right.Lean)*.5;
             double dx=b.X-a.X + (b.Y-a.Y)*lean, dy=b.Y-a.Y;
-            if (dx<.7 || dx>12.5 || Math.Abs(dy)>18) return;
+            if (dx<.7 || dx>13.5 || Math.Abs(dy)>18) return;
             double turn=style.Turn;
             double length=Math.Min(5.2, Math.Sqrt(dx*dx+dy*dy)*.37);
             Point c,d;
@@ -126,6 +129,13 @@ namespace Pocherk
             }
             if (high)
             {
+                if ("ишщу".IndexOf(left.Letter)>=0 && "ишщут".IndexOf(right.Letter)>=0)
+                {
+                    // Delay the rise between similar reversals, to distinguish
+                    // e.g. иш from the three internal strokes of a single ш.
+                    double drop=.9*turn;
+                    c=new Point(a.X+.54*dx-drop*lean,a.Y+drop);
+                }
                 // Narrow a rising stem into a reversal at the top.
                 double pull = Math.Min(-dy*.56,5.6);
                 d=new Point(b.X-dx*.17-pull*lean,b.Y+pull);
