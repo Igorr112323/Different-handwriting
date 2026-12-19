@@ -78,7 +78,7 @@ namespace Pocherk
                 case "yomogi":       return new Rhythm("011301",1.34,.98,.32,4,13,1.07,1.03,1.14, .9,.12,.8,true);
                 case "shantellsans": return new Rhythm("300110",1.37,1.17,.13,4,16,1.19,1.12,1.45, .79,.14,2.1);
                 case "greatvibes":   return new Rhythm("023202",1.38,.95,.54,3.75,13,.92,1.24,1.02, .87,.13,1.4);
-                case "pangolin":     return new Rhythm("131111",1.33,1.05,-.16,3.8,14,1.03,1.15,1.3, .86,.1,1.12,true);
+                case "pangolin":     return new Rhythm("777707",1.45,.96,.345,3.9,15,1.15,1.38,1.18, .79,.145,1.53);
                 case "amaticsc":     return new Rhythm("222022",1.49,.77,.19,3.45,12,.85,1.16,.65, .96,.07,.85);
                 case "pacifico":     return new Rhythm("330313",1.34,1.05,.27,3.9,14,1.06,1.10,1.45, .85,.13,1.68);
                 case "kleeone":      return new Rhythm("102011",1.26,.92,.04,4,13,.92,1.14,.9, .84,.09,1.15);

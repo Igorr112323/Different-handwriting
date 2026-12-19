@@ -173,6 +173,8 @@ namespace Pocherk
             Everyday();
             Capitals();
             Roman();
+            Alternates();
+            Longhand();
         }
     }
 }

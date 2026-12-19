@@ -47,7 +47,7 @@ namespace Pocherk
             new Hand("yomogi", "Заметки", 26, false, true);
             new Hand("shantellsans", "Свободный", 28);
             new Hand("greatvibes", "Наклонный", 34, true);
-            new Hand("pangolin", "Левый наклон", 27);
+            new Hand("pangolin", "Скоропись", 27);
             new Hand("amaticsc", "Узкий", 30);
             new Hand("pacifico", "Плавный", 29, true);
             new Hand("kleeone", "Мелкий", 28, false, true);

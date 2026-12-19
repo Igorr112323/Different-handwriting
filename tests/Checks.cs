@@ -24,7 +24,15 @@ partial class Tests
                 var visual=new DrawingVisual();
                 using (var dc=visual.RenderOpen()) Ink.Row(dc,page,0,1,30,42,null);
                 var drawing=(GeometryDrawing)visual.Drawing.Children[0];
-                foreach (var figure in drawing.Geometry.GetFlattenedPathGeometry().Figures)
+                var figures=PathGeometry.CreateFromGeometry(drawing.Geometry).Figures;
+                Assert(figures.Count>0,"No paths "+hand.Name);
+                if (letter=='т')
+                {
+                    // One uninterrupted body and just the release on the right.
+                    // The left-hand approach stroke would be a third figure.
+                    Assert(figures.Count==2,"Lead-in on т in "+hand.Name+" count "+figures.Count+" seed "+seed);
+                }
+                foreach (var figure in figures)
                 {
                     // Entry, body and release all touch the main letter.
                     // A decorative overline or underline would fail here.
@@ -60,6 +68,7 @@ partial class Tests
             Inspect();
             Assert(Hand.All.Count == 16, "Samples");
             Joints();
+            Repetitions();
             Proofs();
             foreach (var h in Hand.All)
             {

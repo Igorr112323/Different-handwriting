@@ -60,9 +60,17 @@ namespace Pocherk
                 int preferred = style.Families[group<0 ? 5 : group]-'0';
                 var forms = pair.Value.FindAll(f=>f.Family==preferred);
                 if (forms.Count==0)
-                    forms = pair.Value.FindAll(f=>f.Family==(preferred%2));
+                    forms = pair.Value.FindAll(f=>f.Family==(preferred==Note ? 0 : preferred%2));
                 if (forms.Count==0)
                     forms = pair.Value.FindAll(f=>f.Family==pair.Value[0].Family);
+                // Only the compatible alternates are shared. Do not mix
+                // unrelated styles just because they encode the same letter.
+                int minimum=char.IsLower(pair.Key) ? 4 : 2;
+                foreach (var other in pair.Value)
+                {
+                    if (forms.Count>=minimum) break;
+                    if (other.Family==Shared) forms.Add(other);
+                }
                 result.Add(pair.Key,forms.ToArray());
             }
             return result;

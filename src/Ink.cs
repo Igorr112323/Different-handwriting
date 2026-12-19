@@ -68,7 +68,7 @@ namespace Pocherk
         internal Point Exit, Entry, Control1, Control2;
         internal Cursive Form;
         internal char Letter;
-        internal double Tall, Body, Shoulder, Finish, Tilt;
+        internal double Tall, Body, Shoulder, Finish, Tilt, Taper;
         internal double Lead, Right, Rise, RiseEnd, Scale, Height, Lean, Bow, Loop, Tip;
         internal Point PointAt(Point p)
         {
@@ -88,6 +88,9 @@ namespace Pocherk
                 v0 = Math.Max(-.6, Math.Min(1.6,v0));
                 double bowl=Math.Max(-.65,4*v0*(1-v0));
                 double edge=Math.Max(-.3,4*t*(1-t));
+                // Change the ratio of shoulder to foot width without
+                // shifting the whole glyph. Joins use this same mapping.
+                x += Taper*(rise-.45)*(x-Shape.Width*.43);
                 double height=y*Height;
                 return new Point(x*Scale - height*Lean + Bow*bowl + Tip*(2*t-1)*(v0-.5),
                     height + Rise+(RiseEnd-Rise)*t + Loop*edge + Bow*(t-.5)*.6);
@@ -112,7 +115,12 @@ namespace Pocherk
         internal readonly Hand Hand;
         internal readonly List<Mark> Marks = new List<Mark>();
         readonly Dictionary<int, Shape> shapes = new Dictionary<int, Shape>();
-        readonly Dictionary<int, int> last = new Dictionary<int, int>();
+        readonly Dictionary<char, Cursive> lastLetter = new Dictionary<char, Cursive>();
+        readonly Dictionary<long, Cursive> lastContext = new Dictionary<long, Cursive>();
+        readonly Dictionary<int, int> lastSymbol = new Dictionary<int, int>();
+        char runLetter;
+        int runLength;
+        Cursive twoBack;
         readonly Random random;
         static readonly GlyphTypeface fallback = SystemFace("Segoe UI");
         static readonly GlyphTypeface symbols = SystemFace("Segoe UI Symbol");
@@ -125,15 +133,33 @@ namespace Pocherk
             return face;
         }
 
-        int Next(int code, int count, bool consecutive=false)
+        Cursive Pick(char left, char letter, char right, Cursive[] forms)
         {
-            if (count <= 1) return 0;
-            int old;
-            int n = random.Next(count);
-            if (last.TryGetValue(code, out old) && n == old && (consecutive || random.Next(4)==0))
-                n = (old + 1 + random.Next(count - 1)) % count;
-            last[code] = n;
-            return n;
+            // Repetitions in different words matter too. Remember the actual
+            // stroke, since positions in the contextual arrays need not match.
+            long key = ((long)left<<32) | ((long)letter<<16) | right;
+            Cursive last, same;
+            lastLetter.TryGetValue(letter,out last);
+            lastContext.TryGetValue(key,out same);
+            // Use three different strokes to start a run (ттт or т т т).
+            // Allow a return after that so a longer run isn't a fixed cycle.
+            runLength=runLetter==letter ? runLength+1 : 1;
+            runLetter=letter;
+            if (forms.Length>=3 && runLength==3) same=twoBack;
+            int available=0;
+            foreach (var f in forms)
+                if (f!=last && (forms.Length<3 || f!=same)) available++;
+            int skip=random.Next(available);
+            Cursive pick=forms[0];
+            foreach (var f in forms)
+            {
+                if (f==last || (forms.Length>=3 && f==same)) continue;
+                if (skip--==0) { pick=f; break; }
+            }
+            twoBack=last;
+            lastLetter[letter]=pick;
+            lastContext[key]=pick;
+            return pick;
         }
 
         Shape Select(int code, bool first, bool final)
@@ -162,7 +188,11 @@ namespace Pocherk
                     id = pool[0];
                 else if (Hand.Alternatives.TryGetValue(c + "any", out pool))
                 {
-                    int alt = Next(code, pool.Length + 1);
+                    int alt = random.Next(pool.Length + 1);
+                    int previous;
+                    if (lastSymbol.TryGetValue(code,out previous) && alt==previous && pool.Length>0)
+                        alt=(alt+1+random.Next(pool.Length))%(pool.Length+1);
+                    lastSymbol[code]=alt;
                     if (alt > 0) id = pool[alt-1];
                 }
             }
@@ -248,13 +278,10 @@ namespace Pocherk
                 height = .79*height + .32*Signed();
                 double amount = style.Motion;
                 position++;
-                var choices=Cursive.Choose(style,ch,final ? '\0' : text[i+1],final);
-                Cursive form=null;
-                if (choices!=null)
-                {
-                    int pick=Next(ch,choices.Length,before.Letter==ch);
-                    form=choices[pick];
-                }
+                char following=final ? '\0' : text[i+1];
+                var choices=Cursive.Choose(style,ch,following,final);
+                Cursive form=choices==null ? null :
+                    Pick(first ? '\0' : before.Letter,ch,following,choices);
                 Shape shape = form==null ? Select(code,first,final) : form.Outline;
                 double next = drift * amount + .47*amount*Signed();
                 if (first) lift = next - swing;
@@ -267,6 +294,7 @@ namespace Pocherk
                 if (form!=null)
                 {
                     m.Scale*=style.Size;
+                    m.Taper=(.17*Signed()+.045*pressure)*amount;
                     // Short, repeated stems need more lateral breathing room.
                     if (ch=='ш' || ch=='щ' || ch=='т') m.Scale*=1.035;
 
@@ -492,8 +520,9 @@ namespace Pocherk
                     if (m.Form!=null)
                     {
                         var style=page.Hand.Style;
-                        // A leading upstroke belongs to the first stem only.
-                        if (m.Form.In=='h' && !m.Form.Capital && (i==start || !m.Joined)
+                        // Start т directly on its first stem. A real connection
+                        // inside a word is drawn above, independently of this lead-in.
+                        if (m.Letter!='т' && m.Form.In=='h' && !m.Form.Capital && (i==start || !m.Joined)
                             && (i==start || page.Marks[i-1].Shape==null) && style.Turn>=1)
                         {
                             Point head=m.PointAt(m.Form.Entry);
