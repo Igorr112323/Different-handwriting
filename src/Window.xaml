@@ -1,0 +1,95 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="#F4F5F8" UseLayoutRounding="True">
+    <Grid.Resources>
+        <Style x:Key="Sample" TargetType="RadioButton">
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#303747"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="card" CornerRadius="12" Background="White"
+                                BorderThickness="1" BorderBrush="#E3E6EC" Padding="8,4">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="#9CBDFA"/>
+                                <Setter TargetName="card" Property="Background" Value="#F9FBFF"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="#1672F3"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="card" Property="Background" Value="#EAF2FF"/>
+                                <Setter TargetName="card" Property="BorderBrush" Value="#1873F2"/>
+                                <Setter TargetName="card" Property="BorderThickness" Value="2"/>
+                                <Setter TargetName="card" Property="Padding" Value="7,3"/>
+                                <Setter Property="Foreground" Value="#105CCA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="CornerRadius" Value="21"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E1E4EA"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </Grid.Resources>
+    <Grid Name="Body" Margin="26,20,26,26">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Grid Name="Toolbar" Margin="-4,-4,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <UniformGrid Name="Samples" Columns="8" Height="120"/>
+            <Button Name="Make" Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0"
+                    Width="146" Height="49" Foreground="White" FontSize="17" FontWeight="SemiBold"
+                    Content="Сделать" Cursor="Hand">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="action" Background="#1474EF" CornerRadius="25">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="action" Property="Background" Value="#0867DD"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="action" Property="Background" Value="#0754BA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </Grid>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Border Name="LeftPane" Margin="0,0,9,0" Style="{StaticResource Panel}">
+                <Grid Margin="22,20,10,16">
+                    <TextBox Name="Editor" FontSize="19" Foreground="#222835" CaretBrush="#1673ED"
+                             SelectionBrush="#78AFFF" Background="Transparent"
+                             BorderThickness="0" AcceptsReturn="True" AcceptsTab="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             TextBlock.LineHeight="30" Padding="0" SpellCheck.IsEnabled="False"/>
+                    <TextBlock Name="Hint" Margin="2,2,0,0" Text="Введите текст…" IsHitTestVisible="False"
+                               FontSize="19" Foreground="#9299A6"/>
+                </Grid>
+            </Border>
+            <Border Name="RightPane" Grid.Column="1" Margin="9,0,0,0" Style="{StaticResource Panel}">
+                <ScrollViewer Name="Result" Margin="6,10,6,10" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" CanContentScroll="False"
+                              Focusable="False" PanningMode="VerticalOnly"/>
+            </Border>
+        </Grid>
+    </Grid>
+</Grid>
